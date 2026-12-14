@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão de Alunos & Recibos</title>
+    <style>
+        :root {
+            --primary: #1e40af;
+            --primary-hover: #1e3a8a;
+            --bg: #f1f5f9;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #cbd5e1;
+            --success: #16a34a;
+            --promo: #d97706;
+        }
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+        .container { max-width: 700px; margin: 0 auto; }
+        
+        header { background: var(--primary); color: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+        header h1 { margin: 0 0 10px 0; font-size: 1.4rem; }
+        .empresa-box { display: flex; gap: 8px; }
+        .empresa-box input { flex: 1; padding: 8px 12px; border-radius: 6px; border: none; font-size: 0.9rem; }
+
+        .card { background: var(--card); padding: 20px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .card h2 { margin-top: 0; font-size: 1.2rem; border-bottom: 1px solid var(--border); padding-bottom: 10px; color: var(--primary); }
+
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .full-width { grid-column: span 2; }
+        @media (max-width: 500px) {
+            .form-grid { grid-template-columns: 1fr; }
+            .full-width { grid-column: span 1; }
+        }
+
+        label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: var(--text); }
+        input[type="text"], input[type="number"], input[type="tel"], select {
+            width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem;
+        }
+        input:focus, select:focus { outline: none; border-color: var(--primary); }
+
+        .checkbox-group { display: flex; flex-direction: column; gap: 10px; background: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid var(--border); }
+        .checkbox-item { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 0.95rem; }
+        .checkbox-item input { width: 18px; height: 18px; accent-color: var(--primary); }
+
+        button {
+            width: 100%; padding: 14px; background: var(--primary); color: white; border: none;
+            border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; margin-top: 10px;
+        }
+        button:hover { background: var(--primary-hover); }
+
+        /* Lista de Alunos */
+        .search-bar { margin-bottom: 15px; }
+        .aluno-item {
+            border: 1px solid var(--border); border-radius: 8px; padding: 14px; margin-bottom: 10px;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+        }
+        .aluno-info h3 { margin: 0 0 4px 0; font-size: 1.05rem; }
+        .aluno-info p { margin: 2px 0; font-size: 0.85rem; color: var(--muted); }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; }
+        .badge-cat { background: #dbeafe; color: #1e40af; }
+        .badge-promo { background: #fef3c7; color: #b45309; }
+        
+        .aluno-actions { display: flex; gap: 6px; }
+        .btn-sm { padding: 8px 12px; font-size: 0.85rem; margin: 0; width: auto; }
+        .btn-recibo { background: var(--success); }
+        .btn-del { background: #ef4444; }
+
+        /* Modal do Recibo */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); justify-content: center; align-items: center; padding: 16px; z-index: 1000;
+        }
+        .modal-content {
+            background: white; padding: 24px; border-radius: 12px; max-width: 450px; width: 100%;
+            max-height: 90vh; overflow-y: auto;
+        }
+        .recibo-box {
+            border: 2px dashed #94a3b8; padding: 20px; border-radius: 8px; background: #fffbeb;
+            font-family: "Courier New", Courier, monospace; color: #0f172a;
+        }
+        .recibo-header { text-align: center; border-bottom: 1px dashed #94a3b8; padding-bottom: 10px; margin-bottom: 15px; }
+        .recibo-header h3 { margin: 0; font-size: 1.1rem; text-transform: uppercase; }
+        .recibo-linha { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; }
+        .recibo-total { border-top: 1px dashed #94a3b8; padding-top: 10px; margin-top: 10px; font-weight: bold; font-size: 1.1rem; display: flex; justify-content: space-between; }
+        
+        .modal-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 15px; }
+        .btn-whats { background: #25d366; }
+        .btn-print { background: #475569; }
+        .btn-close { background: #94a3b8; grid-column: span 2; }
+
+        @media print {
+            body * { visibility: hidden; }
+            #areaImpressao, #areaImpressao * { visibility: visible; }
+            #areaImpressao { position: absolute; left: 0; top: 0; width: 100%; border: none; background: white; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>🚗 Controle de Alunos & Recibos</h1>
+        <div class="empresa-box">
+            <input type="text" id="nomeEmpresa" placeholder="Digite o nome da sua Autoescola ou Instrutor..." onchange="salvarEmpresa()">
+        </div>
+    </header>
+
+    <!-- Formulário de Cadastro -->
+    <div class="card">
+        <h2>Novo Cadastro de Pacote</h2>
+        <form id="formAluno" onsubmit="cadastrarAluno(event)">
+            <div class="form-grid">
+                <div class="full-width">
+                    <label>Nome Completo do Aluno *</label>
+                    <input type="text" id="nome" required placeholder="Ex: João da Silva">
+                </div>
+                <div>
+                    <label>CPF *</label>
+                    <input type="text" id="cpf" required placeholder="000.000.000-00" maxlength="14" oninput="mascaraCPF(this)">
+                </div>
+                <div>
+                    <label>Telefone (WhatsApp) *</label>
+                    <input type="tel" id="telefone" required placeholder="(31) 99999-9999" maxlength="15" oninput="mascaraTel(this)">
+                </div>
+                <div>
+                    <label>Categoria *</label>
+                    <select id="categoria" required>
+                        <option value="Categoria B (Carro)">Categoria B (Carro)</option>
+                        <option value="Categoria A (Moto)">Categoria A (Moto)</option>
+                        <option value="Categoria AB (Carro e Moto)">Categoria AB (Carro e Moto)</option>
+                        <option value="Adição de Categoria">Adição de Categoria</option>
+                        <option value="Aulas Avulsas / Habilitados">Aulas Avulsas / Habilitados</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Nome do Pacote *</label>
+                    <input type="text" id="pacote" required placeholder="Ex: Pacote Completo, 20 Aulas...">
+                </div>
+                <div>
+                    <label>Qtd. de Aulas Adquiridas *</label>
+                    <input type="number" id="aulas" required min="1" value="20">
+                </div>
+                <div>
+                    <label>Valor Total do Pacote (R$) *</label>
+                    <input type="number" id="valor" required step="0.01" placeholder="1500.00">
+                </div>
+                <div class="full-width checkbox-group">
+                    <label class="checkbox-item">
+                        <input type="checkbox" id="aluguel">
+                        Inclui Aluguel do Veículo para Exame
+                    </label>
+                    <label class="checkbox-item">
+                        <input type="checkbox" id="promocional">
+                        Pacote Promocional
+                    </label>
+                </div>
+            </div>
+            <button type="submit">Salvar Cadastro e Gerar Recibo</button>
+        </form>
+    </div>
+
+    <!-- Histórico de Alunos -->
+    <div class="card">
+        <h2>Alunos Cadastrados</h2>
+        <div class="search-bar">
+            <input type="text" id="busca" placeholder="🔍 Buscar aluno por nome ou CPF..." onkeyup="renderizarLista()">
+        </div>
+        <div id="listaAlunos"></div>
+    </div>
+</div>
+
+<!-- Modal do Recibo -->
+<div class="modal" id="modalRecibo">
+    <div class="modal-content">
+        <div class="recibo-box" id="areaImpressao">
+            <div class="recibo-header">
+                <h3 id="recEmpresa">RECIBO DE PAGAMENTO</h3>
+                <small id="recData"></small>
+            </div>
+            <div class="recibo-linha"><strong>Aluno:</strong> <span id="recNome"></span></div>
+            <div class="recibo-linha"><strong>CPF:</strong> <span id="recCpf"></span></div>
+            <div class="recibo-linha"><strong>Telefone:</strong> <span id="recTel"></span></div>
+            <hr style="border: 0; border-top: 1px dashed #cbd5e1; margin: 10px 0;">
+            <div class="recibo-linha"><strong>Categoria:</strong> <span id="recCat"></span></div>
+            <div class="recibo-linha"><strong>Pacote:</strong> <span id="recPacote"></span></div>
+            <div class="recibo-linha"><strong>Qtd. Aulas:</strong> <span id="recAulas"></span></div>
+            <div class="recibo-linha"><strong>Aluguel Veículo:</strong> <span id="recAluguel"></span></div>
+            <div class="recibo-linha"><strong>Condição:</strong> <span id="recPromo"></span></div>
+            <div class="recibo-total">
+                <span>VALOR PAGO:</span>
+                <span id="recValor"></span>
+            </div>
+            <p style="text-align: center; font-size: 0.75rem; margin-top: 15px; color: #475569;">
+                Comprovante emitido eletronicamente.
+            </p>
+        </div>
+
+        <div class="modal-buttons">
+            <button class="btn-whats" onclick="enviarWhatsApp()">📲 Enviar WhatsApp</button>
+            <button class="btn-print" onclick="window.print()">🖨️ Imprimir / PDF</button>
+            <button class="btn-close" onclick="fecharModal()">Fechar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let alunos = JSON.parse(localStorage.getItem('autoescola_alunos')) || [];
+    let alunoAtual = null;
+
+    // Carregar nome da empresa salvo
+    document.getElementById('nomeEmpresa').value = localStorage.getItem('autoescola_empresa') || '';
+
+    function salvarEmpresa() {
+        localStorage.setItem('autoescola_empresa', document.getElementById('nomeEmpresa').value);
+    }
+
+    // Máscaras de formatação
+    function mascaraCPF(i) {
+        let v = i.value.replace(/\D/g, "");
+        v = v.replace(/(\d{3})(\d)/, "$1.$2");
+        v = v.replace(/(\d{3})(\d)/, "$1.$2");
+        v = v.replace(/(\d{3})(\d{1,2})$/, "$1-$2");
+        i.value = v;
+    }
+
+    function mascaraTel(i) {
+        let v = i.value.replace(/\D/g, "");
+        v = v.replace(/^(\d{2})(\d)/g, "($1) $2");
+        v = v.replace(/(\d)(\d{4})$/, "$1-$2");
+        i.value = v;
+    }
+
+    function cadastrarAluno(e) {
+        e.preventDefault();
+        const novoAluno = {
+            id: Date.now(),
+            data: new Date().toLocaleDateString('pt-BR') + ' às ' + new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}),
+            nome: document.getElementById('nome').value,
+            cpf: document.getElementById('cpf').value,
+            telefone: document.getElementById('telefone').value,
+            categoria: document.getElementById('categoria').value,
+            pacote: document.getElementById('pacote').value,
+            aulas: document.getElementById('aulas').value,
+            valor: parseFloat(document.getElementById('valor').value),
+            aluguel: document.getElementById('aluguel').checked,
+            promocional: document.getElementById('promocional').checked
+        };
+
+        alunos.unshift(novoAluno);
+        localStorage.setItem('autoescola_alunos', JSON.stringify(alunos));
+        
+        document.getElementById('formAluno').reset();
+        document.getElementById('aulas').value = 20;
+        renderizarLista();
+        abrirRecibo(novoAluno.id);
+    }
+
+    function renderizarLista() {
+        const termo = document.getElementById('busca').value.toLowerCase();
+        const lista = document.getElementById('listaAlunos');
+        lista.innerHTML = '';
+
+        const filtrados = alunos.filter(a => 
+            a.nome.toLowerCase().includes(termo) || a.cpf.includes(termo)
+        );
+
+        if (filtrados.length === 0) {
+            lista.innerHTML = '<p style="color: #64748b; text-align: center;">Nenhum aluno encontrado.</p>';
+            return;
+        }
+
+        filtrados.forEach(a => {
+            const valorFormatado = a.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+            lista.innerHTML += `
+                <div class="aluno-item">
+                    <div class="aluno-info">
+                        <h3>${a.nome}</h3>
+                        <p>CPF: ${a.cpf} | Tel: ${a.telefone}</p>
+                        <p><strong>${a.pacote}</strong> (${a.aulas} aulas) - <strong>${valorFormatado}</strong></p>
+                        <div style="margin-top: 4px;">
+                            <span class="badge badge-cat">${a.categoria}</span>
+                            ${a.promocional ? '<span class="badge badge-promo">Promocional</span>' : ''}
+                            ${a.aluguel ? '<span class="badge" style="background:#e2e8f0;">C/ Aluguel Veículo</span>' : ''}
+                        </div>
+                    </div>
+                    <div class="aluno-actions">
+                        <button class="btn-sm btn-recibo" onclick="abrirRecibo(${a.id})">📄 Recibo</button>
+                        <button class="btn-sm btn-del" onclick="excluirAluno(${a.id})">🗑️</button>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function abrirRecibo(id) {
+        alunoAtual = alunos.find(a => a.id === id);
+        if (!alunoAtual) return;
+
+        const empresa = localStorage.getItem('autoescola_empresa') || 'RECIBO DE PAGAMENTO';
+        document.getElementById('recEmpresa').innerText = empresa;
+        document.getElementById('recData').innerText = 'Emitido em: ' + alunoAtual.data;
+        document.getElementById('recNome').innerText = alunoAtual.nome;
+        document.getElementById('recCpf').innerText = alunoAtual.cpf;
+        document.getElementById('recTel').innerText = alunoAtual.telefone;
+        document.getElementById('recCat').innerText = alunoAtual.categoria;
+        document.getElementById('recPacote').innerText = alunoAtual.pacote;
+        document.getElementById('recAulas').innerText = alunoAtual.aulas + ' aulas';
+        document.getElementById('recAluguel').innerText = alunoAtual.aluguel ? 'Incluso' : 'Não incluso';
+        document.getElementById('recPromo').innerText = alunoAtual.promocional ? 'Pacote Promocional' : 'Tabela Padrão';
+        document.getElementById('recValor').innerText = alunoAtual.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+        document.getElementById('modalRecibo').style.display = 'flex';
+    }
+
+    function fecharModal() {
+        document.getElementById('modalRecibo').style.display = 'none';
+    }
+
+    function enviarWhatsApp() {
+        if (!alunoAtual) return;
+        const empresa = localStorage.getItem('autoescola_empresa') || 'Comprovante de Matrícula';
+        const valorFmt = alunoAtual.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        const telLimpo = '55' + alunoAtual.telefone.replace(/\D/g, '');
+
+        const texto = `*${empresa.toUpperCase()}*\n` +
+            `_Recibo de Pagamento_\n\n` +
+            `*Aluno:* ${alunoAtual.nome}\n` +
+            `*CPF:* ${alunoAtual.cpf}\n` +
+            `*Categoria:* ${alunoAtual.categoria}\n` +
+            `*Pacote:* ${alunoAtual.pacote}\n` +
+            `*Qtd. Aulas:* ${alunoAtual.aulas} aulas\n` +
+            `*Aluguel de Veículo:* ${alunoAtual.aluguel ? 'Incluso' : 'Não incluso'}\n` +
+            `*Condição:* ${alunoAtual.promocional ? 'Pacote Promocional' : 'Padrão'}\n` +
+            `--------------------------\n` +
+            `*VALOR TOTAL:* ${valorFmt}\n` +
+            `_Data: ${alunoAtual.data}_`;
+
+        const url = `https://wa.me/${telLimpo}?text=${encodeURIComponent(texto)}`;
+        window.open(url, '_blank');
+    }
+
+    function excluirAluno(id) {
+        if (confirm('Tem certeza que deseja excluir este cadastro?')) {
+            alunos = alunos.filter(a => a.id !== id);
+            localStorage.setItem('autoescola_alunos', JSON.stringify(alunos));
+            renderizarLista();
+        }
+    }
+
+    // Inicializa a lista ao abrir
+    renderizarLista();
+</script>
+
+</body>
+</html>
